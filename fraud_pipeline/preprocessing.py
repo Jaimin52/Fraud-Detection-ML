@@ -7,8 +7,6 @@ from .encoders import CardAggregateEncoder, FrequencyEncoder
 from .causal_entities import CausalEntityEncoder
 
 def _append_entity_transformers(transformers, entity_columns, amount_column, time_column, shrinkage_k, scale=False):
-    # entity_columns: raw columns (e.g. DeviceInfo, P_emaildomain, card1) to build leak-free
-    # causal history features for (txn count, shrinkage-mean amount, amount deviation, time-since-prev).
     for entity_col in entity_columns:
         encoder = CausalEntityEncoder(entity_column=entity_col, shrinkage_k=shrinkage_k)
         step = Pipeline([("causal", encoder), ("scaler", StandardScaler())]) if scale else encoder
@@ -43,13 +41,8 @@ def make_tree_preprocessor(numeric_columns, categorical_columns, include_card_ag
     return ColumnTransformer(transformers=transformers, remainder="drop", sparse_threshold=0)
 
 def make_hgb_native_preprocessor(numeric_columns, native_categorical_columns, high_cardinality_categorical_columns, include_card_aggregate, card_aggregate_columns, shrinkage_k, entity_columns=(), amount_column=None, time_column=None):
-    # FIX: Remove SimpleImputer for numeric columns! 
-    # HistGradientBoosting natively handles NaNs and learns the best split direction for them.
-    # Imputing with median destroys the highly predictive "missing" signal in fraud data.
-    # We use "passthrough" to send raw numeric data (with NaNs intact) directly to the model.
     numeric_pipeline = "passthrough" 
     
-    # Keep imputer for categoricals because OrdinalEncoder requires non-null values.
     categorical_pipeline = Pipeline([
         ("imputer", SimpleImputer(strategy="most_frequent")), 
         ("ordinal", _make_ordinal_encoder())
@@ -59,21 +52,14 @@ def make_hgb_native_preprocessor(numeric_columns, native_categorical_columns, hi
     masks = []
     
     if numeric_columns:
-        # Changed from the imputer pipeline to "passthrough"
         transformers.append(("numeric", numeric_pipeline, list(numeric_columns)))
         masks.extend([False] * len(numeric_columns))
         
     if native_categorical_columns:
-        # These stay within HGB's native-categorical cardinality cap (<=255) so they get real
-        # per-category split handling instead of an artificial ordinal number line.
         transformers.append(("categorical", categorical_pipeline, list(native_categorical_columns)))
         masks.extend([True] * len(native_categorical_columns))
 
     if high_cardinality_categorical_columns:
-        # HistGradientBoostingClassifier hard-errors above 255 native categories (e.g. card1 with
-        # ~15k distinct values). Route these through frequency encoding instead -- numeric, so no
-        # cardinality limit applies, and it's the same treatment the "Frequency Encoded" HGB variant
-        # already uses successfully for this project's high-cardinality columns.
         transformers.append(("high_card_categorical", FrequencyEncoder(), list(high_cardinality_categorical_columns)))
         masks.extend([False] * len(high_cardinality_categorical_columns))
 
@@ -83,7 +69,7 @@ def make_hgb_native_preprocessor(numeric_columns, native_categorical_columns, hi
 
     if entity_columns:
         _append_entity_transformers(transformers, entity_columns, amount_column, time_column, shrinkage_k, scale=False)
-        masks.extend([False] * (4 * len(entity_columns)))  # CausalEntityEncoder emits 4 numeric features per entity column
+        masks.extend([False] * (4 * len(entity_columns))) 
 
     preprocessor = ColumnTransformer(transformers=transformers, remainder="drop", sparse_threshold=0)
     preprocessor.categorical_mask_ = np.array(masks, dtype=bool)

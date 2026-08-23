@@ -19,8 +19,6 @@ def evaluate_probabilities(y_true, probs, threshold=0.5):
     prec = precision_score(y, preds, zero_division=0)
     rec = recall_score(y, preds, zero_division=0)
     
-    # Calculate F2 Score: Weights Recall twice as much as Precision
-    # Formula: (1 + 2^2) * (prec * rec) / ((2^2 * prec) + rec)
     f2 = (5 * prec * rec) / ((4 * prec) + rec) if (prec + rec) > 0 else 0.0
     
     return {
@@ -37,7 +35,7 @@ def print_metrics(logger, label, metrics, prefix="   "):
         f"precision={metrics['precision']:.4f}", 
         f"recall={metrics['recall']:.4f}", 
         f"f1={metrics['f1']:.4f}",
-        f"f2={metrics.get('f2', 0.0):.4f}"  # Added F2 to console output
+        f"f2={metrics.get('f2', 0.0):.4f}"
     ]
     if "pr_auc" in metrics: 
         parts.append(f"PR-AUC={metrics['pr_auc']:.4f}")
@@ -47,20 +45,13 @@ def print_metrics(logger, label, metrics, prefix="   "):
     logger.info(f"{prefix}{label}:  " + "  ".join(parts))
 
 def find_best_f1_threshold(y_true, probs):
-    """
-    NOTE: Despite the name (kept for backward compatibility with modeling.py), 
-    this now optimizes for the F2-score. F2 weights Recall twice as heavily 
-    as Precision, which is the industry standard for fraud detection.
-    """
     y, p = np.asarray(y_true), np.asarray(probs)
     thresholds = np.arange(0.001, 0.991, 0.005)
     
-    # Initialize with default 0.5 threshold
     best_t, best_m = 0.5, evaluate_probabilities(y, p, 0.5)
     
     for t in thresholds:
         m = evaluate_probabilities(y, p, t)
-        # Optimize for F2, with Recall as a tie-breaker
         if m["f2"] > best_m["f2"] + 1e-6 or (abs(m["f2"] - best_m["f2"]) <= 1e-6 and m["recall"] > best_m["recall"]):
             best_t, best_m = float(t), m
             

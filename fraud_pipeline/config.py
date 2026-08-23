@@ -15,12 +15,6 @@ class Config:
     amount_column: str = "TransactionAmt"
     card_id_column: str = "card1"
     categorical_numeric_columns: Tuple[str, ...] = ("card1",)
-    # NOTE: "uid" (see features.py) is a composite card1+card2+addr1 pseudo-identity -- a
-    # well-known signal boost on the FULL 590k-row IEEE-CIS dataset. Tested on this 60k-row
-    # subset and found nearly unique per row (31,879 distinct values across 36,000 training
-    # rows), so it captures ~zero repeat-customer history here and just adds encoder runtime
-    # for nothing. Left out of entity_columns by default; worth re-enabling if/when training
-    # on the full dataset, where repeat rates are much higher.
     entity_columns: Tuple[str, ...] = ("card1", "DeviceInfo", "P_emaildomain")
     entity_only_columns: Tuple[str, ...] = ("uid",)  # engineered columns that should feed entity encoders only, never the raw categorical/onehot path
     smotenc_enabled: bool = True

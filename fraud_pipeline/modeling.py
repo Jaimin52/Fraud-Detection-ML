@@ -55,10 +55,7 @@ def train_candidates(train_df, valid_df, cfg, logger):
     include_card_aggregate = all(c in X_train_eng.columns for c in cfg.card_aggregate_columns)
     low_card, high_card, smote_stats, smote_total = choose_smotenc_categorical_columns(X_train_eng, categorical_columns, cfg)
 
-    # HistGradientBoostingClassifier's native categorical support hard-errors above 255 categories
-    # (e.g. card1 with thousands of distinct values), so split categorical_columns by cardinality
-    # just for that preprocessor -- anything too wide gets frequency-encoded instead.
-    HGB_NATIVE_MAX_CATEGORIES = 200  # safety margin under sklearn's hard cap of 255
+    HGB_NATIVE_MAX_CATEGORIES = 200  
     hgb_native_categorical, hgb_high_card_categorical = [], []
     for c in categorical_columns:
         (hgb_native_categorical if X_train_eng[c].nunique(dropna=True) <= HGB_NATIVE_MAX_CATEGORIES else hgb_high_card_categorical).append(c)

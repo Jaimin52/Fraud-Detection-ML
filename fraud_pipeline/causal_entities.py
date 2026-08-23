@@ -5,20 +5,6 @@ from sklearn.base import BaseEstimator, TransformerMixin
 MISSING = "__MISSING__"
 
 class CausalEntityEncoder(BaseEstimator, TransformerMixin):
-    """
-    Strictly causal history features for ONE entity column.
-    Input columns: [entity, TransactionAmt, TransactionDT]
-    Outputs:
-      {e}_txn_count_log      log1p(# prior txns of this entity)
-      {e}_ref_amount         shrinkage mean of prior amounts
-      {e}_amt_deviation      current amount - reference
-      {e}_log_time_since_prev log1p(seconds since prior txn), -1 if none
-
-    Causality: searchsorted(side='left') counts only history rows with
-    time STRICTLY less than the current row's time, so
-    fit_transform(X) == fit(X).transform(X) is exactly leak-free
-    (same-timestamp rows cannot see each other).
-    """
     def __init__(self, entity_column, shrinkage_k=10.0):
         self.entity_column = entity_column
         self.shrinkage_k = shrinkage_k
@@ -50,7 +36,6 @@ class CausalEntityEncoder(BaseEstimator, TransformerMixin):
         return self
 
     def fit_transform(self, X, y=None, **kw):
-        # Strictly prior by construction (searchsorted 'left' on full history).
         return self.fit(X, y).transform(X)
 
     def transform(self, X):

@@ -62,11 +62,6 @@ def run(cfg: Config = None):
 
     logger.info("=" * 80)
     logger.info("PROBABILITY CALIBRATION")
-    # The raw model's predict_proba output isn't necessarily a well-calibrated probability --
-    # it's fine for ranking/threshold selection but not for e.g. dollar-cost-weighted decisions
-    # downstream. Calibrate on the (still untouched-by-training) validation set. Isotonic needs
-    # more data to avoid overfitting the calibration curve itself; fall back to sigmoid (Platt)
-    # for small validation sets.
     y_valid_full = validation_df[cfg.target_column].astype(np.int8).to_numpy()
     calibration_method = "isotonic" if len(validation_df) >= 1000 else "sigmoid"
     logger.info(f"Calibrating '{best_model_name}' via {calibration_method} regression on validation set (n={len(validation_df)}).")
